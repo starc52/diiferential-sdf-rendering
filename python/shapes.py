@@ -14,6 +14,11 @@ XZ = 4
 YZ = 5
 
 
+# Select Dr.Jit loop lowering mode for the SDF sphere-tracing routines.
+# None preserves Dr.Jit's default behavior (currently symbolic loops).
+SDF_LOOP_MODE = None
+
+
 def detach(x, detach_variable=True):
     return dr.detach(x) if detach_variable else x
 
@@ -170,6 +175,7 @@ class SDFBase:
         t_d[~inside_bbox & (dr.abs(d_dot_n) > 0)] = -n / d_dot_n * t
 
         while dr.hint(active,
+                      mode=SDF_LOOP_MODE,
                       max_iterations=self.max_marching_steps,
                       label='SphereTracing'):
             x = ray(t)
@@ -252,6 +258,7 @@ class SDFBase:
             refining = mi.Mask(dr.isfinite(its_t))
             i = mi.Int32(0)
             while dr.hint(refining,
+                          mode=SDF_LOOP_MODE,
                           max_iterations=10,
                           label='SphereTracingRefine'):
                 refine_dist = dr.detach(self.eval(ray(its_t)))
@@ -312,6 +319,7 @@ class SDFBase:
 
         trace_eps = self.trace_eps * dr.maximum(ray.maxt, 1)
         while dr.hint(active,
+                      mode=SDF_LOOP_MODE,
                       max_iterations=self.max_marching_steps,
                       label='SphereTracingNonDiff'):
             current_p = ray(t)
@@ -330,6 +338,7 @@ class SDFBase:
             refining = mi.Mask(dr.isfinite(its_t))
             i = mi.Int32(0)
             while dr.hint(refining,
+                          mode=SDF_LOOP_MODE,
                           max_iterations=10,
                           label='SphereTracingRefineNonDiff'):
                 refine_dist = dr.detach(self.eval(ray(its_t)))

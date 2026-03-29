@@ -72,13 +72,17 @@ def create_video(output_dir):
             frame = np.repeat(frame, factor, axis=1)
             mi.Bitmap(frame).write_async(join(tmp_dir, f'frame-{i:04d}.png'))
 
+        print('[+] Waiting for async frame writes to finish')
         mi.Thread.wait_for_tasks()
+        print('[+] Async frame writes finished')
         # FFMPEG to create actual video
         frame_name = join(tmp_dir, 'frame-%04d.png')
         video_dir = join(p, 'video')
         os.makedirs(video_dir, exist_ok=True)
         video_path = join(video_dir, 'convergence2.mp4')
+        print(f'[+] Running ffmpeg: {video_path}')
         run_ffmpeg(frame_name, video_path)
+        print(f'[+] Finished ffmpeg: {video_path}')
 
 def main(args):
     mi.set_variant('scalar_rgb')
@@ -92,4 +96,3 @@ def main(args):
 
 if __name__ == "__main__":
     main(sys.argv[1:])
-

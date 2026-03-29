@@ -9,6 +9,7 @@ import numpy as np
 import tqdm
 
 from constants import SCENE_DIR
+from create_video import create_video
 from util import dump_metadata, render_turntable, resize_img, set_sensor_res
 
 
@@ -77,6 +78,8 @@ def optimize_shape(scene_config, mts_args, ref_image_paths,
         with dr.suspend_grad():
             img = mi.render(sdf_scene, sensor=sensor, seed=idx,
                             spp=config.spp * config.primal_spp_mult)
+        ext = '.png' if write_ldr_images else '.exr'
+        write_output_image(join(output_dir, f'init-{idx:02d}{ext}'), img)
         if idx == 0:
             # Mac/LLVM compromise:
             # Keep only a single initialization image (`init-00.png`) as a
@@ -108,6 +111,10 @@ def optimize_shape(scene_config, mts_args, ref_image_paths,
                 seed += 1 + len(scene_config.sensors)
                 view_loss = scene_config.loss(img, ref_images[idx][sensor.film().crop_size()[0]]) / scene_config.batch_size
                 dr.backward(view_loss)
+                write_output_image(
+                    join(opt_image_dir, f'opt-{i:04d}-{idx:02d}' + ('.png' if write_ldr_images else '.exr')),
+                    img
+                )
                 loss += view_loss
 
             # Evaluate regularization loss
@@ -134,8 +141,13 @@ def optimize_shape(scene_config, mts_args, ref_image_paths,
             # Server/CUDA re-enable target:
             # Restore periodic scalar loss logging and a real loss curve once
             # host reads are cheap enough.
-            loss_values.append(float('nan'))
-            pbar.set_description(f"Iter {i + 1}/{n_iter}")
+            loss_scalar = float(np.array(dr.detach(loss)).reshape(-1)[0])
+            loss_str = f'Loss: {loss_scalar:.4f}'
+            if dr.grad_enabled(reg_loss):
+                reg_scalar = float(np.array(dr.detach(reg_loss)).reshape(-1)[0])
+                loss_str += f' (reg (avg. x 1e4): {1e4 * reg_scalar / dr.prod(sdf_object.shape):.4f})'
+            loss_values.append(loss_scalar)
+            pbar.set_description(loss_str)
             opt.step()
             scene_config.validate_params(opt, i)
             scene_config.update_scene(sdf_scene, i)
@@ -148,6 +160,16 @@ def optimize_shape(scene_config, mts_args, ref_image_paths,
         #
         # Server/CUDA re-enable target:
         # Restore loss plotting after re-enabling scalar loss logging.
+        import matplotlib.pyplot as plt
+        plt.figure()
+        plt.plot(np.arange(len(loss_values)), loss_values)
+        plt.xlabel('Iterations')
+        plt.ylabel('Objective function value')
+        if len(loss_values) > 0:
+            avg_loss = np.mean(np.array(loss_values)[-5:])
+            plt.title(f"Final loss: {100*loss_values[-1]:.3f} (avg. over 5 its: {100*avg_loss:.3f})")
+        plt.savefig(join(output_dir, 'loss.pdf'))
+        plt.savefig(join(output_dir, 'loss.png'))
         # Write out total time and basic config info to json
         total_time = time.time() - pbar.start_t if 'pbar' in locals() else 0.0
         d = {'total_time': total_time, 'loss_values': loss_values}
@@ -167,6 +189,8 @@ def optimize_shape(scene_config, mts_args, ref_image_paths,
     # Server/CUDA re-enable target:
     # Restore sparse or full progress-frame dumping and convergence2.mp4
     # generation after validating that periodic host I/O is affordable.
+    print("[+] Writing convergence video")
+    create_video(output_dir)
     # Render one final reference view and a turntable animation.
     with dr.suspend_grad():
         final_img = mi.render(sdf_scene, sensor=scene_config.sensors[0], seed=123456,

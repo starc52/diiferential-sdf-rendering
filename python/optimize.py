@@ -3,6 +3,7 @@
 import argparse, os, sys
 from os.path import join
 
+import drjit as dr
 import mitsuba as mi
 
 from constants import OUTPUT_DIR, RENDER_DIR, SCENE_DIR
@@ -71,10 +72,23 @@ def main(args):
     parser.add_argument('--refspp', type=int, default=2048, help='Number of samples per pixel for reference images. Default: 2048')
     parser.add_argument('--verbose', action='store_true', help='Print additional log information')
     parser.add_argument('--print_params', '-pp', action='store_true', help='Print the parameters of the provided scene and exit.')
+    parser.add_argument('--drjit-debug', action='store_true',
+                        help='Enable Dr.Jit debug mode to catch invalid memory accesses and related undefined behavior.')
+    parser.add_argument('--no-smem-spill', action='store_true',
+                        help='Disable Dr.Jit SpillToSharedMemory to avoid PTXAS failures in large CUDA kernels.')
+    parser.add_argument('--evaluated-sdf-loops', action='store_true',
+                        help='Force the SDF sphere-tracing loops to use evaluated mode instead of symbolic mode.')
     args, uargs = parser.parse_known_args(args)
 
     use_llvm = args.llvm or not ('cuda_ad_rgb' in mi.variants())
     mi.set_variant('llvm_ad_rgb' if use_llvm else 'cuda_ad_rgb')
+    if args.drjit_debug:
+        dr.set_flag(dr.JitFlag.Debug, True)
+    if args.no_smem_spill:
+        dr.set_flag(dr.JitFlag.SpillToSharedMemory, False)
+    if args.evaluated_sdf_loops:
+        import shapes
+        shapes.SDF_LOOP_MODE = 'evaluated'
 
     from configs import apply_cmdline_args, get_config
     from opt_configs import is_valid_opt_config, get_opt_config

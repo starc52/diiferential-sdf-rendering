@@ -208,7 +208,7 @@ class SdfConfig(SceneConfig):
         # Restore the original periodic checkpoint policy, e.g.
         # `(i % self.checkpoint_frequency == 0)`, once the CUDA/remote runtime
         # can serialize SDF volumes without stalling the optimization loop.
-        if isinstance(i, str) or force:
+        if isinstance(i, str) or (i % self.checkpoint_frequency == 0) or force:
             param_dir = os.path.join(output_dir, 'params')
             os.makedirs(param_dir, exist_ok=True)
             for v in self.variables:
