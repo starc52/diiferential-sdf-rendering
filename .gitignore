@@ -1,2 +1,6 @@
 Vicini2022SDF_1.zip
 scenes/
+outputs/
+outputs-512/
+python/__pycache__/
+python/integrators/__pycache__/

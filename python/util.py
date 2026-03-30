@@ -40,10 +40,8 @@ def render_turntable(scene, output_dir, resx=128, resy=128, spp=64, n_frames=64,
         bmp = mi.Bitmap(result)
         fn = join(frame_output_dir, f'frame-{frame:04d}.exr')
         if write_exr_files:
-            mi.util.write_bitmap(fn, bmp)
-        mi.util.write_bitmap(fn.replace('.exr', '.png'), bmp)
-
-    mi.Thread.wait_for_tasks()
+            mi.util.write_bitmap(fn, bmp, write_async=False)
+        mi.util.write_bitmap(fn.replace('.exr', '.png'), bmp, write_async=False)
 
     frame_name = join(frame_output_dir, 'frame-%04d.png')
     video_dir = os.path.join(output_dir, 'video')
@@ -145,6 +143,8 @@ def set_sensor_res(sensor, res):
     """Sets the resolution of an existing Mitsuba sensor"""
     params = mi.traverse(sensor)
     params['film.size'] = res
+    params['film.crop_size'] = res
+    params['film.crop_offset'] = mi.ScalarPoint2i(0, 0)
     params.update()
 
 def dump_metadata(config, opt_config, extra=None, fn='test.json'):

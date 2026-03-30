@@ -1,4 +1,5 @@
 import gc
+import os
 
 import drjit as dr
 import mitsuba as mi
@@ -16,6 +17,7 @@ class ReparamIntegrator(mi.CppADIntegrator):
         assert not self.weight_by_spp, "Not supported"
         self.use_mis = props.get('use_mis', False)
         self.force_optix = props.get('force_optix', False)
+        self.disable_optix = os.environ.get('DIFFSDF_DISABLE_OPTIX', '').lower() in ('1', 'true', 'yes', 'on')
         self.antithetic_sampling = props.get('antithetic_sampling', False)
 
         sdf_transform = None
@@ -65,8 +67,10 @@ class ReparamIntegrator(mi.CppADIntegrator):
         # Disable optix if there is only a single shape that is an SDF
         # self.use_optix = self.force_optix or any(not s.is_sdf() for s in scene.shapes())
 
-        # Enable optix if we detect that there is more than just one shape
-        self.use_optix = self.force_optix or len(scene.shapes()) > 1
+        # Allow overriding OptiX from the environment when the local driver/PTX
+        # toolchain is unstable. This keeps CUDA available for non-OptiX code
+        # paths while providing a quick escape hatch on WSL.
+        self.use_optix = (not self.disable_optix) and (self.force_optix or len(scene.shapes()) > 1)
         # extract the dummy shape that holds the SDFs BSDF
         for idx, s in enumerate(scene.shapes()):
             if '_sdf_' in s.id():

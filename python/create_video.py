@@ -70,11 +70,10 @@ def create_video(output_dir):
             factor = max(1, target_height // h)
             frame = np.repeat(frame, factor, axis=0)
             frame = np.repeat(frame, factor, axis=1)
-            mi.Bitmap(frame).write_async(join(tmp_dir, f'frame-{i:04d}.png'))
+            # Async bitmap writes can hang indefinitely on this WSL/CUDA stack.
+            # Use a blocking write here so video assembly always completes.
+            mi.Bitmap(frame).write(join(tmp_dir, f'frame-{i:04d}.png'))
 
-        print('[+] Waiting for async frame writes to finish')
-        mi.Thread.wait_for_tasks()
-        print('[+] Async frame writes finished')
         # FFMPEG to create actual video
         frame_name = join(tmp_dir, 'frame-%04d.png')
         video_dir = join(p, 'video')

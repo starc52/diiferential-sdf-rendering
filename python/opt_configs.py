@@ -239,7 +239,7 @@ def create_scene_config_init_fn(name, config_class, sensors, scene_name=None, re
     if sensors is None or (isinstance(sensors, list) and isinstance(sensors[0], int)):
         sensors_list = lambda: get_file_sensors(os.path.join(scene_name, scene_name + '.xml'), resx, resy, sensors)
     else:
-        sensors_list = sensors[0](*sensors[1:])
+        sensors_list = sensors[0](*sensors[1:], resx=resx, resy=resy)
 
     # Store a lambda function that allows to create sensors as we need them
     return (lambda: config_class(name, sensors=sensors_list,

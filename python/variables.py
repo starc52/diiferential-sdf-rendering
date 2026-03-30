@@ -5,6 +5,7 @@ could also be used for other types of variables.
 """
 
 import os
+import re
 
 import drjit as dr
 import mitsuba as mi
@@ -156,6 +157,7 @@ class SdfVariable(VolumeVariable):
     # Overload variable path to not use "SamplingIntegrator" as a prefix
     def get_variable_path(self, output_dir, suffix, suffix2=''):
         k = self.k.replace("SamplingIntegrator.", "")
+        k = re.sub(r'^object_\d+\.', '', k)
         suffix_str = f'{suffix:04d}' if isinstance(suffix, int) else suffix
         return os.path.join(output_dir, f'{k.replace(".", "-")}-{suffix_str}{suffix2}.vol')
 
